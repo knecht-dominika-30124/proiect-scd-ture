@@ -4,12 +4,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
+import tura.common.WorkCalendar;
 import tura.employee.Employee;
 import tura.notification.NotificationService;
 
-import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.time.temporal.TemporalAdjusters;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -27,10 +27,8 @@ public class ScheduleService {
     @Autowired
     private NotificationService notificationService;
 
-    // ---------- citire ----------
-
     public List<Schedule> findAll() {
-        return scheduleRepository.findAllByOrderByWeekStartDesc();
+        return scheduleRepository.findAllByOrderByMonthStartDesc();
     }
 
     public Schedule findById(Integer id) {
@@ -38,27 +36,25 @@ public class ScheduleService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Programul nu există"));
     }
 
-    /** Găsește programul săptămânii în care se află data primită (orice zi din săptămână). */
-    public Schedule findByWeek(LocalDate anyDay) {
-        LocalDate monday = toMonday(anyDay);
-        return scheduleRepository.findByWeekStart(monday)
+    /** Programul lunii în care se află data primită (orice zi din lună). */
+    public Schedule findByMonth(LocalDate anyDay) {
+        YearMonth month = YearMonth.from(anyDay);
+        return scheduleRepository.findByMonthStart(month.atDay(1))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "Nu există program pentru săptămâna " + monday));
+                        "Nu există program pentru " + WorkCalendar.monthName(month)));
     }
 
-    // ---------- modificări ----------
-
     public Schedule create(Schedule schedule) {
-        if (schedule.getWeekStart() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Lipsește săptămâna");
+        if (schedule.getMonthStart() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Lipsește luna");
         }
-        LocalDate monday = toMonday(schedule.getWeekStart());
-        if (scheduleRepository.existsByWeekStart(monday)) {
+        YearMonth month = YearMonth.from(schedule.getMonthStart());
+        if (scheduleRepository.existsByMonthStart(month.atDay(1))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Există deja un program pentru săptămâna " + monday);
+                    "Există deja un program pentru " + WorkCalendar.monthName(month));
         }
         schedule.setId(null);
-        schedule.setWeekStart(monday);
+        schedule.setMonthStart(month.atDay(1));
         schedule.setStatus(ScheduleStatus.DRAFT);
         return scheduleRepository.save(schedule);
     }
@@ -68,7 +64,7 @@ public class ScheduleService {
         scheduleRepository.deleteById(id);
     }
 
-    /** Publică programul: angajații îl pot vedea și fiecare primește o notificare cu turele lui. */
+    /** Publică programul lunii: fiecare angajat primește o notificare cu turele și orele lui. */
     public Schedule publish(Integer id) {
         Schedule schedule = findById(id);
         if (schedule.getStatus() == ScheduleStatus.PUBLISHED) {
@@ -77,25 +73,18 @@ public class ScheduleService {
         schedule.setStatus(ScheduleStatus.PUBLISHED);
         scheduleRepository.save(schedule);
 
-        // grupăm alocările pe angajat: Andrei → [tura 1, tura 4], Ioana → [tura 2]
+        String monthName = WorkCalendar.monthName(YearMonth.from(schedule.getMonthStart()));
+
         Map<Employee, List<Shift>> shiftsByEmployee = new HashMap<>();
         for (ShiftAssignment sa : assignmentRepository.findByShiftScheduleId(id)) {
             shiftsByEmployee.computeIfAbsent(sa.getEmployee(), e -> new ArrayList<>()).add(sa.getShift());
         }
-
         for (Map.Entry<Employee, List<Shift>> entry : shiftsByEmployee.entrySet()) {
             List<Shift> shifts = entry.getValue();
             double hours = shifts.stream().mapToDouble(Shift::getHours).sum();
-            notificationService.send(entry.getKey(), "Programul pentru săptămâna " + schedule.getWeekStart()
+            notificationService.send(entry.getKey(), "Programul pentru " + monthName
                     + " a fost publicat: ai " + shifts.size() + " ture (" + hours + " ore).");
         }
         return schedule;
-    }
-
-    // ---------- ajutătoare ----------
-
-    /** Transformă orice dată în ziua de luni a săptămânii ei. */
-    private LocalDate toMonday(LocalDate date) {
-        return date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
     }
 }

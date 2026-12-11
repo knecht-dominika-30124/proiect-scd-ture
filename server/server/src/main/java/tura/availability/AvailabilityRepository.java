@@ -4,7 +4,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import tura.employee.Employee;
-import tura.employee.Role;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -43,19 +42,17 @@ public interface AvailabilityRepository extends JpaRepository<Availability, Inte
      */
     @Query("""
             SELECT e FROM Employee e
-            WHERE e.role = :role
-              AND NOT EXISTS (
-                  SELECT a FROM Availability a
-                  WHERE a.employee = e
-                    AND a.date = :date
-                    AND (a.available = false
-                         OR (a.fromTime IS NOT NULL AND a.fromTime > :start)
-                         OR (a.toTime IS NOT NULL AND a.toTime < :end))
-              )
+            WHERE NOT EXISTS (
+                SELECT a FROM Availability a
+                WHERE a.employee = e
+                  AND a.date = :date
+                  AND (a.available = false
+                       OR (a.fromTime IS NOT NULL AND a.fromTime > :start)
+                       OR (a.toTime IS NOT NULL AND a.toTime < :end))
+            )
             ORDER BY e.name
             """)
     List<Employee> findAvailableFor(@Param("date") LocalDate date,
                                     @Param("start") LocalTime start,
-                                    @Param("end") LocalTime end,
-                                    @Param("role") Role role);
+                                    @Param("end") LocalTime end);
 }

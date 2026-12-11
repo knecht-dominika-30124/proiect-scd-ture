@@ -1,48 +1,63 @@
-package tura.availability;
+package tura.schedule;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
+import tura.employee.Employee;
 
 import java.time.LocalDate;
 import java.util.List;
 
 @RestController
-@RequestMapping("/availability")
-public class AvailabilityController {
+@RequestMapping("/assignment")
+public class ShiftAssignmentController {
 
     @Autowired
-    private AvailabilityService availabilityService;
+    private ShiftAssignmentService assignmentService;
 
-    @GetMapping
-    public List<Availability> getAll() {
-        return availabilityService.findAll();
+    public record AssignRequest(Integer shiftId, Integer employeeId) {}
+
+    @GetMapping("/shift/{shiftId}")
+    public List<ShiftAssignment> getByShift(@PathVariable Integer shiftId) {
+        return assignmentService.findByShift(shiftId);
     }
 
-    @GetMapping("/{id}")
-    public Availability getById(@PathVariable Integer id) {
-        return availabilityService.findById(id);
+    @GetMapping("/schedule/{scheduleId}")
+    public List<ShiftAssignment> getBySchedule(@PathVariable Integer scheduleId) {
+        return assignmentService.findBySchedule(scheduleId);
     }
 
-    /** ex: /availability/employee/3?from=2026-12-01&to=2026-12-31 */
-    @GetMapping("/employee/{employeeId}")
-    public List<Availability> getByEmployee(@PathVariable Integer employeeId,
-                                            @RequestParam(required = false) LocalDate from,
-                                            @RequestParam(required = false) LocalDate to) {
-        return availabilityService.findByEmployee(employeeId, from, to);
+    @GetMapping("/shift/{shiftId}/available")
+    public List<Employee> getAvailableForShift(@PathVariable Integer shiftId) {
+        return assignmentService.findAvailableForShift(shiftId);
+    }
+
+    /** ex: /assignment/employee/3/month?date=2027-01-01 */
+    @GetMapping("/employee/{employeeId}/month")
+    public ShiftAssignmentService.MonthSummary getMonth(@PathVariable Integer employeeId,
+                                                        @RequestParam LocalDate date) {
+        return assignmentService.monthSummary(employeeId, date);
+    }
+
+    /** ex: /assignment/month-summary?date=2027-01-01 → orele tuturor față de normă */
+    @GetMapping("/month-summary")
+    public List<ShiftAssignmentService.MonthSummary> getMonthSummary(@RequestParam LocalDate date) {
+        return assignmentService.monthSummaryAll(date);
+    }
+
+    @GetMapping("/employee/{employeeId}/shifts")
+    public List<Shift> getPublishedShifts(@PathVariable Integer employeeId,
+                                          @RequestParam LocalDate from,
+                                          @RequestParam LocalDate to) {
+        return assignmentService.publishedShiftsForEmployee(employeeId, from, to);
     }
 
     @PostMapping
-    public Availability create(@RequestBody Availability availability) {
-        return availabilityService.create(availability);
-    }
-
-    @PutMapping("/{id}")
-    public Availability update(@PathVariable Integer id, @RequestBody Availability availability) {
-        return availabilityService.update(id, availability);
+    public ShiftAssignment assign(@RequestBody AssignRequest request) {
+        return assignmentService.assign(request.shiftId(), request.employeeId());
     }
 
     @DeleteMapping("/{id}")
-    public void delete(@PathVariable Integer id) {
-        availabilityService.delete(id);
+    public void unassign(@PathVariable Integer id) {
+        assignmentService.unassign(id);
     }
 }

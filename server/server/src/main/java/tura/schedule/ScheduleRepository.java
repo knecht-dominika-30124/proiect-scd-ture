@@ -8,11 +8,9 @@ import java.util.Optional;
 
 public interface ScheduleRepository extends JpaRepository<Schedule, Integer> {
 
-    Optional<Schedule> findByWeekStart(LocalDate weekStart);
+    Optional<Schedule> findByMonthStart(LocalDate monthStart);
 
-    boolean existsByWeekStart(LocalDate weekStart);
+    boolean existsByMonthStart(LocalDate monthStart);
 
-    List<Schedule> findAllByOrderByWeekStartDesc();
-
-
+    List<Schedule> findAllByOrderByMonthStartDesc();
 }

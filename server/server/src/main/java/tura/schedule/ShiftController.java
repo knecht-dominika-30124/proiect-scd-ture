@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.time.LocalDate;
 
 @RestController
 @RequestMapping("/shift")
@@ -35,5 +36,11 @@ public class ShiftController {
     @DeleteMapping("/{id}")
     public void delete(@PathVariable Integer id) {
         shiftService.delete(id);
+    }
+
+    /** ex: /shift?from=2027-01-01&to=2027-01-31 (pentru calendarul lunar) */
+    @GetMapping
+    public List<Shift> getBetween(@RequestParam LocalDate from, @RequestParam LocalDate to) {
+        return shiftService.findBetween(from, to);
     }
 }

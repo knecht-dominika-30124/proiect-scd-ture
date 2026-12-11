@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
+import tura.common.WorkCalendar;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -18,8 +19,12 @@ public class ShiftService {
     private ScheduleService scheduleService;
 
     public List<Shift> findBySchedule(Integer scheduleId) {
-        scheduleService.findById(scheduleId); // 404 dacă programul nu există
+        scheduleService.findById(scheduleId);
         return shiftRepository.findByScheduleIdOrderByDateAscStartTimeAsc(scheduleId);
+    }
+
+    public List<Shift> findBetween(LocalDate from, LocalDate to) {
+        return shiftRepository.findByDateBetweenOrderByDateAscStartTimeAsc(from, to);
     }
 
     public Shift findById(Integer id) {
@@ -48,32 +53,42 @@ public class ShiftService {
     private void validate(Shift shift) {
         // 1. programul trebuie să existe
         if (shift.getSchedule() == null || shift.getSchedule().getId() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Lipsește programul");
+            throw badRequest("Lipsește programul");
         }
         Schedule schedule = scheduleService.findById(shift.getSchedule().getId());
         shift.setSchedule(schedule);
 
         // 2. data și orele sunt obligatorii
         if (shift.getDate() == null || shift.getStartTime() == null || shift.getEndTime() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Completați data, ora de început și ora de final");
+            throw badRequest("Completați data, ora de început și ora de final");
         }
 
-        // 3. tura trebuie să fie în săptămâna programului (luni–duminică)
-        LocalDate monday = schedule.getWeekStart();
-        LocalDate sunday = monday.plusDays(6);
-        if (shift.getDate().isBefore(monday) || shift.getDate().isAfter(sunday)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Data trebuie să fie între " + monday + " și " + sunday);
+        // 3. tura trebuie să fie în luna programului
+        LocalDate first = schedule.getMonthStart();
+        LocalDate last = first.withDayOfMonth(first.lengthOfMonth());
+        if (shift.getDate().isBefore(first) || shift.getDate().isAfter(last)) {
+            throw badRequest("Data trebuie să fie între " + first + " și " + last);
         }
 
         // 4. ora de final după ora de început
         if (!shift.getEndTime().isAfter(shift.getStartTime())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ora de final trebuie să fie după ora de început");
+            throw badRequest("Ora de final trebuie să fie după ora de început");
         }
 
-        // 5. măcar o persoană pe tură (dacă nu se trimite nimic, punem 1)
+        // 5. în programul magazinului
+        if (shift.getStartTime().isBefore(WorkCalendar.STORE_OPENS)
+                || shift.getEndTime().isAfter(WorkCalendar.STORE_CLOSES)) {
+            throw badRequest("Tura trebuie să fie în programul magazinului ("
+                    + WorkCalendar.STORE_OPENS + "–" + WorkCalendar.STORE_CLOSES + ")");
+        }
+
+        // 6. măcar o persoană pe tură
         if (shift.getRequiredStaff() == null || shift.getRequiredStaff() < 1) {
             shift.setRequiredStaff(1);
         }
+    }
+
+    private ResponseStatusException badRequest(String message) {
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
     }
 }

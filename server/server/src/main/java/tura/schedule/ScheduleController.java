@@ -23,9 +23,10 @@ public class ScheduleController {
         return scheduleService.findById(id);
     }
 
-    @GetMapping("/week")
-    public Schedule getByWeek(@RequestParam LocalDate date) {
-        return scheduleService.findByWeek(date);
+    /** ex: /schedule/month?date=2027-01-15 → programul pentru ianuarie 2027 */
+    @GetMapping("/month")
+    public Schedule getByMonth(@RequestParam LocalDate date) {
+        return scheduleService.findByMonth(date);
     }
 
     @PostMapping
@@ -33,13 +34,13 @@ public class ScheduleController {
         return scheduleService.create(schedule);
     }
 
-    @DeleteMapping("/{id}")
-    public void delete(@PathVariable Integer id) {
-        scheduleService.delete(id);
-    }
-
     @PutMapping("/{id}/publish")
     public Schedule publish(@PathVariable Integer id) {
         return scheduleService.publish(id);
+    }
+
+    @DeleteMapping("/{id}")
+    public void delete(@PathVariable Integer id) {
+        scheduleService.delete(id);
     }
 }
