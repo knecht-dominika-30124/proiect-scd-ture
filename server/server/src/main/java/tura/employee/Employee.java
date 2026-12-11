@@ -15,12 +15,18 @@ public class Employee {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
 
+    @Column(nullable = false)
     private String name;
+
+    @Column(unique = true)
     private String email;
+
+    /** ex: manager magazin, visual merchandiser, vânzător, casier */
     private String position;
 
     @Enumerated(EnumType.STRING)
     private Role role;
 
-    private Integer maxHoursPerWeek;
+    /** norma din contract, în ore pe zi: 4, 6, 7 sau 8 */
+    private Integer hoursPerDay;
 }

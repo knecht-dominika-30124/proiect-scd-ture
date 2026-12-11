@@ -68,7 +68,7 @@ public class ShiftAssignmentService {
                 .toList();
 
         double hours = shifts.stream().mapToDouble(Shift::getHours).sum();
-        int maxHours = employee.getMaxHoursPerWeek() == null ? 40 : employee.getMaxHoursPerWeek();
+        int maxHours = 48;
 
         return new WeekSummary(employee.getName(), monday, hours, maxHours, shifts);
     }

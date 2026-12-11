@@ -36,7 +36,7 @@ const headers = [
   { title: 'Email', key: 'email' },
   { title: 'Post', key: 'position' },
   { title: 'Rol', key: 'role' },
-  { title: 'Ore max / săpt.', key: 'maxHoursPerWeek' },
+  { title: 'Normă (ore/zi)', key: 'hoursPerDay' },
 ]
 
 // cere lista de la server (ca GET /employee din Postman)
